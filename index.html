@@ -1,0 +1,1100 @@
+<!-- DriveSync | VERSION: 2.1 | Last Update: 12-24-2026 -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>DriveSync — Car Rental Booking & Mobile POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen pb-24 md:pb-10">
+
+  <!-- Offline Status Banner -->
+  <div id="offlineBanner" class="hidden bg-amber-500 text-white text-xs font-semibold text-center py-2 px-4 sticky top-0 z-50 no-print">
+    ⚡ Offline Mode — Transactions are queued locally and will sync once online.
+  </div>
+
+  <!-- Top Header -->
+  <header class="glass sticky top-0 z-40 border-b border-slate-200/80 no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('fleet')">
+        <div class="w-10 h-10 rounded-2xl bg-slate-900 text-emerald-400 flex items-center justify-center font-display font-extrabold text-lg shadow-sm">
+          D
+        </div>
+        <div>
+          <div class="font-display font-extrabold text-lg leading-none tracking-tight text-slate-900">
+            Drive<span class="text-emerald-600">Sync</span>
+          </div>
+          <p id="syncStatusLabel" class="text-[11px] font-medium text-slate-500 mt-0.5">Local mode</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+        <button onclick="switchTab('fleet')" id="dnav-fleet" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Fleet &amp; Book</button>
+        <button onclick="switchTab('pos')" id="dnav-pos" class="px-4 py-2 rounded-xl text-xs font-semibold transition">POS Terminal</button>
+        <button onclick="switchTab('bookings')" id="dnav-bookings" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Bookings &amp; QR</button>
+        <button onclick="switchTab('summary')" id="dnav-summary" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Z-Reading</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button onclick="syncNow(true)" id="syncBtn" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2.5 rounded-xl transition active:scale-95">
+          ↻ Sync
+        </button>
+        <button onclick="openQrModal('release')" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition active:scale-95">
+          <span>📷</span>
+          <span class="hidden sm:inline">Scan QR</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <!-- Quick Stats Bento Bar -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print">
+      <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Available Units</p>
+        <p id="statAvailable" class="font-display text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Ready for dispatch</p>
+      </div>
+      <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Rentals</p>
+        <p id="statRented" class="font-display text-2xl font-extrabold text-sky-600 mt-1">0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Currently on the road</p>
+      </div>
+      <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Collected</p>
+        <p id="statSales" class="font-display text-2xl font-extrabold text-slate-900 mt-1">₱0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Completed payments</p>
+      </div>
+      <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Deposits Held</p>
+        <p id="statDeposits" class="font-display text-2xl font-extrabold text-amber-600 mt-1">₱0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Refundable bond</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: FLEET & BOOKING ==================== -->
+    <section id="tab-fleet" class="space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-900">Select a Vehicle</h1>
+          <p class="text-sm text-slate-500">Tap any available unit to create a reservation or start a walk-in rental.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="fleetSearchInput" oninput="renderFleet()" placeholder="Search model, plate, type..."
+            class="rounded-2xl border border-slate-300 bg-white px-4 py-2 text-xs font-medium focus:border-emerald-500 focus:outline-none" />
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="fleetFilters">
+            <button onclick="setFleetFilter('ALL')" class="fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shrink-0">All</button>
+            <button onclick="setFleetFilter('Available')" class="fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Available</button>
+            <button onclick="setFleetFilter('Reserved')" class="fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Reserved</button>
+            <button onclick="setFleetFilter('Rented')" class="fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Rented</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fleetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 2: MOBILE POS TERMINAL ==================== -->
+    <section id="tab-pos" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">POS Checkout</span>
+                <h2 class="font-display text-lg font-extrabold text-slate-900">1. Select Reservation / Unit</h2>
+              </div>
+              <button onclick="resetPosCart()" class="text-xs font-semibold text-rose-600 hover:underline">Clear</button>
+            </div>
+            <select id="posBookingSelect" onchange="loadBookingIntoPos(this.value)"
+              class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium focus:border-emerald-500 focus:bg-white focus:outline-none">
+              <option value="">-- Choose an active booking or walk-in --</option>
+            </select>
+            <div id="posSelectedSummary" class="hidden mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1"></div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Line Items</span>
+            <h2 class="font-display text-lg font-extrabold text-slate-900 mb-3">2. Add-Ons &amp; Extra Fees</h2>
+            <div id="addonsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-900 text-white rounded-3xl p-6 shadow-xl sticky top-24">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Live Cart</p>
+              <h3 class="font-display text-xl font-extrabold">Order Summary</h3>
+            </div>
+            <span id="posReceiptBadge" class="font-mono text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">NEW</span>
+          </div>
+
+          <div id="posCartItems" class="py-4 space-y-2.5 border-b border-slate-800 min-h-[110px] text-sm">
+            <p class="text-slate-400 text-xs text-center py-6">Select a booking or tap an add-on to start billing.</p>
+          </div>
+
+          <div class="py-4 space-y-2 text-xs border-b border-slate-800">
+            <div class="flex justify-between text-slate-300">
+              <span>Subtotal</span>
+              <span id="posSubtotal" class="font-semibold text-white">₱0</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span>Security Deposit</span>
+              <input type="number" id="posDepositInput" value="0" min="0" oninput="renderPosTotals()"
+                class="w-28 text-right bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-white font-semibold focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span>Less: Downpayment / Paid</span>
+              <input type="number" id="posDownpaymentInput" value="0" min="0" oninput="renderPosTotals()"
+                class="w-28 text-right bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-emerald-400 font-semibold focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="flex justify-between text-base font-display font-extrabold pt-2 border-t border-slate-800">
+              <span>Amount Due</span>
+              <span id="posAmountDue" class="text-emerald-400">₱0</span>
+            </div>
+          </div>
+
+          <form onsubmit="completePosCheckout(event)" class="pt-4 space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="setPaymentMethod('Cash')" class="pay-method-btn py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950">Cash</button>
+              <button type="button" onclick="setPaymentMethod('GCash')" class="pay-method-btn py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">GCash</button>
+              <button type="button" onclick="setPaymentMethod('Bank')" class="pay-method-btn py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">Bank</button>
+            </div>
+
+            <div id="posRefWrap" class="hidden">
+              <input type="text" id="posRefInput" placeholder="GCash / Bank Reference No."
+                class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Amount Tendered</label>
+                <input type="number" id="posTenderedInput" min="0" placeholder="0" oninput="renderPosTotals()"
+                  class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Change</label>
+                <div id="posChangeOutput" class="w-full rounded-xl bg-slate-950/60 border border-slate-800 px-3 py-2 text-sm font-bold text-amber-400">₱0</div>
+              </div>
+            </div>
+
+            <button type="submit" id="posCheckoutBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-display font-extrabold py-3.5 rounded-2xl text-sm transition shadow-lg shadow-emerald-500/20">
+              Complete Payment &amp; Issue Receipt
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BOOKINGS & QR ==================== -->
+    <section id="tab-bookings" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-slate-900">Reservations &amp; QR Passes</h2>
+          <p class="text-sm text-slate-500">Track pickup, release odometer/fuel logs, and returns.</p>
+        </div>
+        <input type="text" id="bookingSearchInput" oninput="renderBookingsList()" placeholder="Search renter, plate, or ID..."
+          class="w-full sm:w-72 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none" />
+      </div>
+
+      <div id="bookingsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: DAILY SALES & Z-READING ==================== -->
+    <section id="tab-summary" class="hidden space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-slate-900">Z-Reading &amp; Sales Log</h2>
+          <p class="text-sm text-slate-500">End-of-day payment breakdown and deposit ledger.</p>
+        </div>
+        <button onclick="window.print()" class="no-print bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+          🖨 Print Report
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Cash Collected</p>
+          <p id="zCash" class="font-display text-2xl font-extrabold text-slate-900 mt-1">₱0</p>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 uppercase">GCash / E-Wallet</p>
+          <p id="zGcash" class="font-display text-2xl font-extrabold text-sky-600 mt-1">₱0</p>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Bank Transfer</p>
+          <p id="zBank" class="font-display text-2xl font-extrabold text-emerald-600 mt-1">₱0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="font-display font-bold text-slate-900">Transaction History</h3>
+          <span id="txnCountBadge" class="text-xs font-medium text-slate-500">0 records</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-4">Receipt ID</th>
+                <th class="py-3 px-4">Renter / Unit</th>
+                <th class="py-3 px-4">Method</th>
+                <th class="py-3 px-4">Deposit</th>
+                <th class="py-3 px-4 text-right">Paid</th>
+              </tr>
+            </thead>
+            <tbody id="txnTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 glass border-t border-slate-200/90 z-40 px-2 py-2 flex justify-around no-print">
+    <button onclick="switchTab('fleet')" id="mnav-fleet" class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-bold">
+      <span class="text-lg">🚗</span>Fleet
+    </button>
+    <button onclick="switchTab('pos')" id="mnav-pos" class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-bold">
+      <span class="text-lg">💳</span>POS
+    </button>
+    <button onclick="switchTab('bookings')" id="mnav-bookings" class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-bold">
+      <span class="text-lg">🎟️</span>Bookings
+    </button>
+    <button onclick="switchTab('summary')" id="mnav-summary" class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-bold">
+      <span class="text-lg">📊</span>Reports
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL: CREATE BOOKING ==================== -->
+  <div id="bookingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">New Reservation</span>
+          <h3 id="bkVehicleTitle" class="font-display text-xl font-extrabold text-slate-900">Vehicle</h3>
+        </div>
+        <button onclick="closeModal('bookingModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <form onsubmit="submitNewBooking(event)" class="space-y-3.5 text-sm">
+        <input type="hidden" id="bkVehicleId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Renter Full Name *</label>
+          <input type="text" id="bkName" required placeholder="e.g., Juan Dela Cruz"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 focus:border-emerald-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile No. *</label>
+            <input type="tel" id="bkPhone" required placeholder="0917-xxx-xxxx"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Rental Type</label>
+            <select id="bkType" onchange="updateBookingEstimate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white">
+              <option value="Self-Drive">Self-Drive</option>
+              <option value="With Driver">With Driver (+₱700/day)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pickup Date *</label>
+            <input type="date" id="bkStart" required onchange="updateBookingEstimate()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Return Date *</label>
+            <input type="date" id="bkEnd" required onchange="updateBookingEstimate()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-slate-500">Duration:</span><span id="bkEstDays" class="font-bold">1 day(s)</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Estimated Total:</span><span id="bkEstTotal" class="font-display font-extrabold text-emerald-700 text-sm">₱0</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Required Deposit:</span><span id="bkEstDeposit" class="font-semibold text-amber-700">₱2,000</span></div>
+        </div>
+
+        <button type="submit" id="bkSubmitBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-display font-bold py-3.5 rounded-2xl transition">
+          Confirm Booking &amp; Generate QR
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QR PASS ==================== -->
+  <div id="qrPassModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2 text-2xl">✅</div>
+      <h3 class="font-display text-xl font-extrabold text-slate-900">Booking Pass Ready</h3>
+      <p id="passSubtext" class="text-xs text-slate-500 mt-0.5"></p>
+      <div class="mt-4 p-4 rounded-2xl border-2 border-slate-200 inline-flex flex-col items-center">
+        <div id="passQrBox"></div>
+        <span id="passBookingId" class="font-mono text-sm font-bold text-slate-900 mt-2"></span>
+      </div>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button onclick="closeModal('qrPassModal'); openPosForCurrentPass();" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-3 rounded-xl">Open in POS</button>
+        <button onclick="closeModal('qrPassModal')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-3 rounded-xl">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QR SCANNER & INSPECTION ==================== -->
+  <div id="qrScanModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Inspection Check</span>
+          <h3 class="font-display text-lg font-extrabold text-slate-900">QR Release / Return</h3>
+        </div>
+        <button onclick="stopQrAndClose()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-4">
+        <button id="scanModeReleaseBtn" onclick="setScanMode('release')" class="py-2 rounded-xl text-xs font-bold bg-slate-900 text-white">Release (Out)</button>
+        <button id="scanModeReturnBtn" onclick="setScanMode('return')" class="py-2 rounded-xl text-xs font-bold text-slate-600">Return (In)</button>
+      </div>
+
+      <div id="qrReaderBox" class="rounded-2xl overflow-hidden bg-slate-900 mb-3"></div>
+
+      <div class="space-y-3 text-xs">
+        <input type="text" id="manualScanId" placeholder="Or enter Booking ID (e.g., CR-2026-1001)"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Odometer (km)</label>
+            <input type="number" id="inspectOdo" placeholder="e.g., 45200"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Fuel Level</label>
+            <select id="inspectFuel" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option>Full</option>
+              <option>3/4</option>
+              <option>Half</option>
+              <option>1/4</option>
+              <option>Empty</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="processInspectionAction()" id="inspectSubmitBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold py-3 rounded-2xl text-sm">
+          Log Inspection &amp; Update Status
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Paste your deployed Google Apps Script Web App URL here
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbXA91U0NFduzgvaCUrexE5FyUgFXGyf_PCcBUajgWVIttvVCR687Vue795L5owcBaiQ/exec";
+
+    const DRIVER_FEE_PER_DAY = 700;
+    const DEFAULT_DEPOSIT = 2000;
+
+    const DEFAULT_VEHICLES = [
+      { id: "VH-01", name: "Toyota Vios 1.3 XLE", type: "Sedan", plate: "ABC-1234", trans: "AT", seats: 5, rate: 1800, odo: 42150, status: "Available", emoji: "🚗" },
+      { id: "VH-02", name: "Mitsubishi Xpander GLS", type: "MPV", plate: "XYZ-5678", trans: "AT", seats: 7, rate: 2800, odo: 28400, status: "Reserved", emoji: "🚙" },
+      { id: "VH-03", name: "Toyota Innova 2.8 E", type: "MPV", plate: "NDX-9012", trans: "AT", seats: 7, rate: 3200, odo: 51300, status: "Available", emoji: "🚐" },
+      { id: "VH-04", name: "Honda BR-V S", type: "SUV", plate: "KLM-3344", trans: "AT", seats: 7, rate: 2900, odo: 19800, status: "Rented", emoji: "🚙" },
+      { id: "VH-05", name: "Toyota Hiace Commuter", type: "Van", plate: "VAN-7788", trans: "MT", seats: 15, rate: 4500, odo: 67900, status: "Available", emoji: "🚌" },
+      { id: "VH-06", name: "Suzuki S-Presso AGS", type: "Compact", plate: "ECO-2026", trans: "AT", seats: 4, rate: 1400, odo: 11200, status: "Available", emoji: "🚘" }
+    ];
+
+    const ADDONS = [
+      { id: "ADD-01", name: "Child Car Seat", price: 300 },
+      { id: "ADD-02", name: "Extra Hour", price: 250 },
+      { id: "ADD-03", name: "Carwash / Clean", price: 350 },
+      { id: "ADD-04", name: "Fuel Shortage", price: 600 },
+      { id: "ADD-05", name: "Late Penalty", price: 800 },
+      { id: "ADD-06", name: "Delivery / Pickup", price: 500 }
+    ];
+
+    let vehicles = JSON.parse(localStorage.getItem("ds_vehicles") || "null") || [...DEFAULT_VEHICLES];
+    let bookings = JSON.parse(localStorage.getItem("ds_bookings") || "null") || [];
+    let transactions = JSON.parse(localStorage.getItem("ds_txns") || "[]");
+    let offlineQueue = JSON.parse(localStorage.getItem("ds_offline_queue") || "[]");
+
+    let fleetFilter = "ALL";
+    let posCart = [];
+    let posSelectedBookingId = "";
+    let posPaymentMethod = "Cash";
+    let currentPassBookingId = "";
+    let scanMode = "release";
+    let qrScanner = null;
+
+    function isApiReady() {
+      return GOOGLE_SCRIPT_URL && !GOOGLE_SCRIPT_URL.includes("PASTE_YOUR_DRIVESYNC_APPS_SCRIPT");
+    }
+
+    function todayIso() { return new Date().toISOString().split("T")[0]; }
+    function addDaysIso(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().split("T")[0]; }
+    function peso(n) { return "₱" + Number(n || 0).toLocaleString("en-PH"); }
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function saveState() {
+      localStorage.setItem("ds_vehicles", JSON.stringify(vehicles));
+      localStorage.setItem("ds_bookings", JSON.stringify(bookings));
+      localStorage.setItem("ds_txns", JSON.stringify(transactions));
+      localStorage.setItem("ds_offline_queue", JSON.stringify(offlineQueue));
+    }
+
+    function enqueueOffline(payload) {
+      offlineQueue.push(payload);
+      saveState();
+      setSyncStatus("Queued offline (" + offlineQueue.length + ")");
+    }
+
+    function setSyncStatus(text) {
+      const el = document.getElementById("syncStatusLabel");
+      if (el) el.textContent = text;
+    }
+
+    async function postToBackend(payload) {
+      if (!isApiReady() || !navigator.onLine) return { offline: true };
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function bootstrapFromBackend(showToast = false) {
+      if (!isApiReady()) {
+        setSyncStatus("Local demo mode");
+        return;
+      }
+      if (!navigator.onLine) {
+        setSyncStatus("Offline cache");
+        return;
+      }
+      try {
+        setSyncStatus("Syncing...");
+        const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=bootstrap`);
+        const data = await res.json();
+        if (data.status === "success") {
+          if (Array.isArray(data.vehicles) && data.vehicles.length) vehicles = data.vehicles;
+          if (Array.isArray(data.bookings)) bookings = data.bookings;
+          if (Array.isArray(data.transactions)) transactions = data.transactions;
+          saveState();
+          renderAll();
+          const nowTime = new Date().toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+          setSyncStatus("Live · " + nowTime);
+          if (showToast) alert("✅ Synced with Google Sheets.");
+        }
+      } catch (err) {
+        setSyncStatus("Sync failed · Cached");
+        if (showToast) alert("⚠️ Unable to reach Apps Script right now.");
+      }
+    }
+
+    async function syncNow(showToast = false) {
+      const btn = document.getElementById("syncBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "↻ ..."; }
+      try {
+        if (isApiReady() && navigator.onLine && offlineQueue.length) {
+          const queuedBookings = offlineQueue.filter(q => q.action === "create_booking").map(q => q.booking).filter(Boolean);
+          const queuedTxns = offlineQueue.filter(q => q.action === "checkout_pos").map(q => q.transaction).filter(Boolean);
+          const replayRes = await postToBackend({
+            action: "sync_state",
+            bookings: queuedBookings,
+            transactions: queuedTxns
+          });
+          if (replayRes && replayRes.status === "success") {
+            offlineQueue = [];
+            saveState();
+          }
+        }
+        await bootstrapFromBackend(showToast);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "↻ Sync"; }
+      }
+    }
+
+    function updateNetBanner() {
+      const offline = !navigator.onLine;
+      document.getElementById("offlineBanner").classList.toggle("hidden", !offline);
+      if (!offline && offlineQueue.length) syncNow(false);
+    }
+    window.addEventListener("online", updateNetBanner);
+    window.addEventListener("offline", updateNetBanner);
+    updateNetBanner();
+
+    function switchTab(tab) {
+      ["fleet", "pos", "bookings", "summary"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        const dbtn = document.getElementById(`dnav-${t}`);
+        const mbtn = document.getElementById(`mnav-${t}`);
+        if (dbtn) dbtn.className = t === tab
+          ? "px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-xs transition"
+          : "px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition";
+        if (mbtn) mbtn.className = t === tab
+          ? "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-bold bg-emerald-50 text-emerald-700"
+          : "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-[10px] font-semibold text-slate-500";
+      });
+      if (tab === "pos") refreshPosBookingSelect();
+      if (tab === "bookings") renderBookingsList();
+      if (tab === "summary") renderSummary();
+    }
+
+    function renderStats() {
+      document.getElementById("statAvailable").textContent = vehicles.filter(v => v.status === "Available").length;
+      document.getElementById("statRented").textContent = vehicles.filter(v => v.status === "Rented").length;
+      const sales = transactions.reduce((s, t) => s + Number(t.paid || 0), 0);
+      const deposits = bookings.filter(b => b.status === "Rented" || b.status === "Reserved").reduce((s, b) => s + Number(b.deposit || 0), 0);
+      document.getElementById("statSales").textContent = peso(sales);
+      document.getElementById("statDeposits").textContent = peso(deposits);
+    }
+
+    function setFleetFilter(f) {
+      fleetFilter = f;
+      document.querySelectorAll(".fleet-filter-btn").forEach(btn => {
+        const active = btn.textContent === (f === "ALL" ? "All" : f);
+        btn.className = active
+          ? "fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shrink-0"
+          : "fleet-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0";
+      });
+      renderFleet();
+    }
+
+    function renderFleet() {
+      const q = (document.getElementById("fleetSearchInput")?.value || "").trim().toLowerCase();
+      const list = vehicles.filter(v => {
+        const matchStatus = fleetFilter === "ALL" || v.status === fleetFilter;
+        const matchQuery = !q ||
+          String(v.name).toLowerCase().includes(q) ||
+          String(v.plate).toLowerCase().includes(q) ||
+          String(v.type).toLowerCase().includes(q);
+        return matchStatus && matchQuery;
+      });
+      const grid = document.getElementById("fleetGrid");
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-10 bg-white rounded-3xl border border-slate-200">No matching vehicles.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(v => {
+        const isAvail = v.status === "Available";
+        const badge = v.status === "Available" ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : v.status === "Reserved" ? "bg-amber-50 text-amber-700 border-amber-200"
+          : "bg-sky-50 text-sky-700 border-sky-200";
+        return `
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl">${escapeHtml(v.emoji || "🚗")}</div>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${badge}">${escapeHtml(v.status)}</span>
+              </div>
+              <h3 class="font-display font-extrabold text-slate-900 text-lg mt-3">${escapeHtml(v.name)}</h3>
+              <p class="text-xs text-slate-500 font-medium">${escapeHtml(v.type)} · ${escapeHtml(v.trans)} · ${escapeHtml(v.seats)} seats · <span class="font-mono">${escapeHtml(v.plate)}</span></p>
+            </div>
+            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div>
+                <p class="font-display font-extrabold text-lg text-slate-900 leading-none">${peso(v.rate)}</p>
+                <p class="text-[11px] text-slate-400">per day</p>
+              </div>
+              <button onclick="openBookingModal('${escapeHtml(v.id)}')" ${!isAvail ? "disabled" : ""}
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition ${isAvail ? "bg-slate-900 hover:bg-emerald-600 text-white active:scale-95" : "bg-slate-100 text-slate-400 cursor-not-allowed"}">
+                ${isAvail ? "Book Unit" : escapeHtml(v.status)}
+              </button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function openBookingModal(vehicleId) {
+      const v = vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      document.getElementById("bkVehicleId").value = v.id;
+      document.getElementById("bkVehicleTitle").textContent = `${v.name} (${v.plate})`;
+      document.getElementById("bkStart").value = todayIso();
+      document.getElementById("bkEnd").value = addDaysIso(1);
+      updateBookingEstimate();
+      openModal("bookingModal");
+    }
+
+    function updateBookingEstimate() {
+      const v = vehicles.find(x => x.id === document.getElementById("bkVehicleId").value);
+      if (!v) return;
+      const start = new Date(document.getElementById("bkStart").value || todayIso());
+      const end = new Date(document.getElementById("bkEnd").value || todayIso());
+      const days = Math.max(1, Math.round((end - start) / 86400000));
+      const withDriver = document.getElementById("bkType").value === "With Driver";
+      const total = days * (Number(v.rate) + (withDriver ? DRIVER_FEE_PER_DAY : 0));
+      document.getElementById("bkEstDays").textContent = `${days} day(s)`;
+      document.getElementById("bkEstTotal").textContent = peso(total);
+      document.getElementById("bkEstDeposit").textContent = peso(DEFAULT_DEPOSIT);
+    }
+
+    async function submitNewBooking(e) {
+      e.preventDefault();
+      const v = vehicles.find(x => x.id === document.getElementById("bkVehicleId").value);
+      if (!v) return;
+      const btn = document.getElementById("bkSubmitBtn");
+      btn.disabled = true; btn.textContent = "Saving...";
+
+      const startStr = document.getElementById("bkStart").value;
+      const endStr = document.getElementById("bkEnd").value;
+      const days = Math.max(1, Math.round((new Date(endStr) - new Date(startStr)) / 86400000));
+      const type = document.getElementById("bkType").value;
+      const baseAmount = days * (Number(v.rate) + (type === "With Driver" ? DRIVER_FEE_PER_DAY : 0));
+      const id = `CR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const payload = {
+        action: "create_booking",
+        id,
+        vehicleId: v.id,
+        renter: document.getElementById("bkName").value.trim(),
+        phone: document.getElementById("bkPhone").value.trim(),
+        type,
+        startDate: startStr,
+        endDate: endStr,
+        days,
+        baseAmount,
+        deposit: DEFAULT_DEPOSIT,
+        paidAmount: 0
+      };
+
+      let booking = {
+        ...payload,
+        vehicleName: v.name,
+        plate: v.plate,
+        status: "Reserved",
+        outOdo: "", outFuel: "", inOdo: "", inFuel: ""
+      };
+
+      try {
+        if (isApiReady() && navigator.onLine) {
+          const data = await postToBackend(payload);
+          if (data.status !== "success") {
+            alert(data.message || "Unable to create booking.");
+            return;
+          }
+          if (data.booking) booking = data.booking;
+          if (Array.isArray(data.vehicles)) vehicles = data.vehicles;
+          bookings.unshift(booking);
+        } else {
+          bookings.unshift(booking);
+          v.status = "Reserved";
+          enqueueOffline({ ...payload, booking });
+        }
+        saveState();
+        renderAll();
+        closeModal("bookingModal");
+        e.target.reset();
+        showQrPass(booking);
+      } catch (err) {
+        bookings.unshift(booking);
+        v.status = "Reserved";
+        enqueueOffline({ ...payload, booking });
+        renderAll();
+        closeModal("bookingModal");
+        showQrPass(booking);
+      } finally {
+        btn.disabled = false; btn.textContent = "Confirm Booking & Generate QR";
+      }
+    }
+
+    function showQrPass(booking) {
+      currentPassBookingId = booking.id;
+      document.getElementById("passBookingId").textContent = booking.id;
+      document.getElementById("passSubtext").textContent = `${booking.renter} · ${booking.vehicleName} (${booking.days}d)`;
+      const box = document.getElementById("passQrBox");
+      box.innerHTML = "";
+      new QRCode(box, { text: booking.id, width: 150, height: 150, colorDark: "#0f172a", colorLight: "#ffffff" });
+      openModal("qrPassModal");
+    }
+
+    function openPosForCurrentPass() {
+      switchTab("pos");
+      document.getElementById("posBookingSelect").value = currentPassBookingId;
+      loadBookingIntoPos(currentPassBookingId);
+    }
+
+    function renderAddonsGrid() {
+      document.getElementById("addonsGrid").innerHTML = ADDONS.map(a => `
+        <button type="button" onclick="addAddonToCart('${a.id}')"
+          class="text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+          <p class="text-xs font-bold text-slate-900 leading-tight">${escapeHtml(a.name)}</p>
+          <p class="text-xs font-display font-extrabold text-emerald-600 mt-1">+${peso(a.price)}</p>
+        </button>
+      `).join("");
+    }
+
+    function refreshPosBookingSelect() {
+      const sel = document.getElementById("posBookingSelect");
+      const active = bookings.filter(b => b.status !== "Completed");
+      sel.innerHTML = `<option value="">-- Choose an active booking or walk-in --</option>` +
+        active.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.id)} — ${escapeHtml(b.renter)} (${escapeHtml(b.vehicleName)})</option>`).join("");
+    }
+
+    function loadBookingIntoPos(bookingId) {
+      posSelectedBookingId = bookingId;
+      const sumBox = document.getElementById("posSelectedSummary");
+      if (!bookingId) {
+        sumBox.classList.add("hidden");
+        posCart = [];
+        document.getElementById("posDepositInput").value = 0;
+        document.getElementById("posDownpaymentInput").value = 0;
+        document.getElementById("posReceiptBadge").textContent = "NEW";
+        renderPosCart();
+        return;
+      }
+      const b = bookings.find(x => x.id === bookingId);
+      if (!b) return;
+      sumBox.classList.remove("hidden");
+      sumBox.innerHTML = `
+        <div class="flex justify-between"><span>Renter:</span><strong class="text-slate-900">${escapeHtml(b.renter)} (${escapeHtml(b.phone)})</strong></div>
+        <div class="flex justify-between"><span>Unit:</span><strong class="text-slate-900">${escapeHtml(b.vehicleName)} · ${escapeHtml(b.plate)}</strong></div>
+        <div class="flex justify-between"><span>Schedule:</span><strong>${escapeHtml(b.startDate)} → ${escapeHtml(b.endDate)} (${escapeHtml(b.days)}d)</strong></div>
+      `;
+      posCart = [{ id: b.id, name: `${b.vehicleName} (${b.days}d ${b.type})`, price: Number(b.baseAmount || 0), qty: 1 }];
+      document.getElementById("posDepositInput").value = Number(b.deposit || 0);
+      document.getElementById("posDownpaymentInput").value = Number(b.paidAmount || 0);
+      document.getElementById("posReceiptBadge").textContent = b.id;
+      renderPosCart();
+    }
+
+    function addAddonToCart(addonId) {
+      const a = ADDONS.find(x => x.id === addonId);
+      if (!a) return;
+      const existing = posCart.find(i => i.id === a.id);
+      if (existing) existing.qty += 1;
+      else posCart.push({ id: a.id, name: a.name, price: a.price, qty: 1 });
+      renderPosCart();
+    }
+
+    function removeCartItem(idx) { posCart.splice(idx, 1); renderPosCart(); }
+
+    function resetPosCart() {
+      document.getElementById("posBookingSelect").value = "";
+      loadBookingIntoPos("");
+      document.getElementById("posTenderedInput").value = "";
+      document.getElementById("posRefInput").value = "";
+    }
+
+    function renderPosCart() {
+      const box = document.getElementById("posCartItems");
+      if (!posCart.length) {
+        box.innerHTML = `<p class="text-slate-400 text-xs text-center py-6">Select a booking or tap an add-on to start billing.</p>`;
+      } else {
+        box.innerHTML = posCart.map((item, idx) => `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-white text-xs truncate">${escapeHtml(item.name)}</p>
+              <p class="text-[11px] text-slate-400">${item.qty} × ${peso(item.price)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-xs">${peso(item.price * item.qty)}</span>
+              <button type="button" onclick="removeCartItem(${idx})" class="text-rose-400 hover:text-rose-300 text-xs font-bold">✕</button>
+            </div>
+          </div>
+        `).join("");
+      }
+      renderPosTotals();
+    }
+
+    function renderPosTotals() {
+      const subtotal = posCart.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
+      const deposit = Number(document.getElementById("posDepositInput").value || 0);
+      const down = Number(document.getElementById("posDownpaymentInput").value || 0);
+      const due = Math.max(0, subtotal + deposit - down);
+      const tendered = Number(document.getElementById("posTenderedInput").value || 0);
+      const change = Math.max(0, tendered - due);
+
+      document.getElementById("posSubtotal").textContent = peso(subtotal);
+      document.getElementById("posAmountDue").textContent = peso(due);
+      document.getElementById("posChangeOutput").textContent = peso(change);
+      return { subtotal, deposit, down, due, tendered, change };
+    }
+
+    function setPaymentMethod(method) {
+      posPaymentMethod = method;
+      document.querySelectorAll(".pay-method-btn").forEach(btn => {
+        const active = btn.textContent === method;
+        btn.className = active
+          ? "pay-method-btn py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950"
+          : "pay-method-btn py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300";
+      });
+      document.getElementById("posRefWrap").classList.toggle("hidden", method === "Cash");
+    }
+
+    async function completePosCheckout(e) {
+      e.preventDefault();
+      if (!posCart.length) { alert("Cart is empty. Select a booking or add an item first."); return; }
+      const btn = document.getElementById("posCheckoutBtn");
+      btn.disabled = true; btn.textContent = "Processing...";
+
+      const { deposit, due } = renderPosTotals();
+      const b = bookings.find(x => x.id === posSelectedBookingId);
+      const receiptId = `RCP-${Math.floor(10000 + Math.random() * 90000)}`;
+      const refNo = document.getElementById("posRefInput").value.trim();
+
+      const payload = {
+        action: "checkout_pos",
+        receiptId,
+        bookingId: b ? b.id : "WALK-IN",
+        renter: b ? b.renter : "Walk-In Customer",
+        vehicle: b ? b.vehicleName : "Add-on / Misc",
+        method: posPaymentMethod,
+        refNo,
+        deposit,
+        paid: due,
+        items: posCart
+      };
+
+      const txn = {
+        receiptId,
+        bookingId: payload.bookingId,
+        renter: payload.renter,
+        vehicle: payload.vehicle,
+        method: posPaymentMethod,
+        refNo,
+        deposit,
+        paid: due,
+        createdAt: new Date().toISOString()
+      };
+
+      try {
+        if (isApiReady() && navigator.onLine) {
+          const data = await postToBackend(payload);
+          if (data.status !== "success") {
+            alert(data.message || "Checkout failed.");
+            return;
+          }
+          if (Array.isArray(data.bookings)) bookings = data.bookings;
+          transactions.unshift(data.transaction || txn);
+        } else {
+          transactions.unshift(txn);
+          if (b) { b.paidAmount = Number(b.paidAmount || 0) + due; b.deposit = deposit; }
+          enqueueOffline({ ...payload, transaction: txn });
+        }
+        saveState();
+        renderStats();
+        alert(`✅ Payment Recorded!\nReceipt: ${receiptId}\nPaid: ${peso(due)} via ${posPaymentMethod}`);
+        resetPosCart();
+        switchTab("summary");
+      } catch (err) {
+        transactions.unshift(txn);
+        enqueueOffline({ ...payload, transaction: txn });
+        renderStats();
+        switchTab("summary");
+      } finally {
+        btn.disabled = false; btn.textContent = "Complete Payment & Issue Receipt";
+      }
+    }
+
+    function renderBookingsList() {
+      const q = (document.getElementById("bookingSearchInput").value || "").toLowerCase();
+      const filtered = bookings.filter(b =>
+        !q || String(b.id).toLowerCase().includes(q) || String(b.renter).toLowerCase().includes(q) || String(b.plate).toLowerCase().includes(q)
+      );
+      const box = document.getElementById("bookingsListContainer");
+      if (!filtered.length) {
+        box.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-10 bg-white rounded-3xl border border-slate-200">No bookings found.</div>`;
+        return;
+      }
+      box.innerHTML = filtered.map(b => `
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">${escapeHtml(b.id)}</span>
+              <h3 class="font-display font-bold text-slate-900 text-base mt-2">${escapeHtml(b.renter)}</h3>
+              <p class="text-xs text-slate-500">${escapeHtml(b.vehicleName)} · ${escapeHtml(b.plate)} (${escapeHtml(b.type)})</p>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${
+              b.status === "Rented" ? "bg-sky-50 text-sky-700" :
+              b.status === "Completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+            }">${escapeHtml(b.status)}</span>
+          </div>
+          <div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl space-y-1">
+            <div class="flex justify-between"><span>Schedule:</span><strong>${escapeHtml(b.startDate)} → ${escapeHtml(b.endDate)}</strong></div>
+            <div class="flex justify-between"><span>Total / Paid:</span><strong>${peso(b.baseAmount)} / <span class="text-emerald-700">${peso(b.paidAmount)}</span></strong></div>
+            ${b.outOdo ? `<div class="flex justify-between text-sky-700"><span>Release Log:</span><span>${escapeHtml(b.outOdo)} km · Fuel: ${escapeHtml(b.outFuel)}</span></div>` : ""}
+            ${b.inOdo ? `<div class="flex justify-between text-emerald-700"><span>Return Log:</span><span>${escapeHtml(b.inOdo)} km · Fuel: ${escapeHtml(b.inFuel)}</span></div>` : ""}
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openQrPassById('${escapeHtml(b.id)}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2.5 rounded-xl">QR Pass</button>
+            <button onclick="switchTab('pos'); document.getElementById('posBookingSelect').value='${escapeHtml(b.id)}'; loadBookingIntoPos('${escapeHtml(b.id)}');"
+              class="flex-1 bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl">Bill in POS</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openQrPassById(id) {
+      const b = bookings.find(x => x.id === id);
+      if (b) showQrPass(b);
+    }
+
+    function renderSummary() {
+      const cash = transactions.filter(t => t.method === "Cash").reduce((s, t) => s + Number(t.paid || 0), 0);
+      const gcash = transactions.filter(t => t.method === "GCash").reduce((s, t) => s + Number(t.paid || 0), 0);
+      const bank = transactions.filter(t => t.method === "Bank").reduce((s, t) => s + Number(t.paid || 0), 0);
+      document.getElementById("zCash").textContent = peso(cash);
+      document.getElementById("zGcash").textContent = peso(gcash);
+      document.getElementById("zBank").textContent = peso(bank);
+      document.getElementById("txnCountBadge").textContent = `${transactions.length} records`;
+
+      const tbody = document.getElementById("txnTableBody");
+      if (!transactions.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No completed transactions yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = transactions.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-mono font-bold text-slate-800">${escapeHtml(t.receiptId)}</td>
+          <td class="py-3 px-4"><div class="font-semibold text-slate-900">${escapeHtml(t.renter)}</div><div class="text-[11px] text-slate-500">${escapeHtml(t.vehicle)}</div></td>
+          <td class="py-3 px-4"><span class="font-semibold">${escapeHtml(t.method)}</span>${t.refNo ? `<div class="text-[10px] text-slate-400">${escapeHtml(t.refNo)}</div>` : ""}</td>
+          <td class="py-3 px-4 text-amber-700 font-semibold">${peso(t.deposit)}</td>
+          <td class="py-3 px-4 text-right font-bold text-emerald-700">${peso(t.paid)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function openQrModal(mode = "release") {
+      setScanMode(mode);
+      openModal("qrScanModal");
+      if (window.Html5Qrcode) {
+        qrScanner = new Html5Qrcode("qrReaderBox");
+        qrScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 200, height: 200 } }, (decoded) => {
+          document.getElementById("manualScanId").value = decoded.trim();
+        }).catch(() => {});
+      }
+    }
+
+    function stopQrAndClose() {
+      if (qrScanner) { qrScanner.stop().catch(() => {}); qrScanner = null; }
+      closeModal("qrScanModal");
+    }
+
+    function setScanMode(mode) {
+      scanMode = mode;
+      document.getElementById("scanModeReleaseBtn").className = mode === "release"
+        ? "py-2 rounded-xl text-xs font-bold bg-slate-900 text-white"
+        : "py-2 rounded-xl text-xs font-bold text-slate-600";
+      document.getElementById("scanModeReturnBtn").className = mode === "return"
+        ? "py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+        : "py-2 rounded-xl text-xs font-bold text-slate-600";
+    }
+
+    async function processInspectionAction() {
+      const id = document.getElementById("manualScanId").value.trim().toUpperCase();
+      const odo = document.getElementById("inspectOdo").value.trim();
+      const fuel = document.getElementById("inspectFuel").value;
+      if (!id) { alert("Enter or scan a Booking ID."); return; }
+
+      const btn = document.getElementById("inspectSubmitBtn");
+      btn.disabled = true; btn.textContent = "Logging...";
+
+      const payload = { action: "inspect_qr", bookingId: id, mode: scanMode, odo, fuel };
+
+      try {
+        if (isApiReady() && navigator.onLine) {
+          const data = await postToBackend(payload);
+          if (data.status !== "success") { alert(data.message || "Inspection failed."); return; }
+          if (Array.isArray(data.vehicles)) vehicles = data.vehicles;
+          if (data.booking) {
+            const idx = bookings.findIndex(x => x.id.toUpperCase() === data.booking.id.toUpperCase());
+            if (idx >= 0) bookings[idx] = data.booking;
+            else bookings.unshift(data.booking);
+          }
+          saveState();
+          renderAll();
+          alert(scanMode === "release" ? `🚗 Unit Released (${id})` : `✅ Unit Returned (${id})`);
+          stopQrAndClose();
+          return;
+        }
+      } catch (err) {
+        // Fallback to local update if network fails
+      } finally {
+        btn.disabled = false; btn.textContent = "Log Inspection & Update Status";
+      }
+
+      const b = bookings.find(x => x.id.toUpperCase() === id);
+      if (!b) { alert("Booking ID not found locally."); return; }
+      const v = vehicles.find(x => x.id === b.vehicleId);
+      if (scanMode === "release") {
+        b.status = "Rented"; b.outOdo = odo; b.outFuel = fuel;
+        if (v) v.status = "Rented";
+      } else {
+        b.status = "Completed"; b.inOdo = odo; b.inFuel = fuel;
+        if (v) v.status = "Available";
+      }
+      enqueueOffline(payload);
+      renderAll();
+      stopQrAndClose();
+    }
+
+    function openModal(id) { const m = document.getElementById(id); m.classList.remove("hidden"); m.classList.add("flex"); }
+    function closeModal(id) { const m = document.getElementById(id); m.classList.add("hidden"); m.classList.remove("flex"); }
+
+    function renderAll() {
+      renderFleet();
+      renderStats();
+      renderBookingsList();
+      renderSummary();
+    }
+
+    // Init
+    renderAddonsGrid();
+    renderAll();
+    switchTab("fleet");
+    bootstrapFromBackend(false);
+
+    // Register Service Worker for PWA
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
