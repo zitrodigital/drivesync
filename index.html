@@ -1,4 +1,4 @@
-<!-- DriveSync | VERSION: 2.2 | Last Update: 12-24-2026 -->
+<!-- DriveSync | VERSION: 2.3 | Last Update: 12-24-2026 -->
 
 <!DOCTYPE html>
 <html lang="en">
@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-size='34' font-weight='800' fill='%2334d399'%3ED%3C/text%3E%3C/svg%3E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DriveSync — Car Rental Booking & Mobile POS</title>
@@ -79,6 +80,9 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <button onclick="installDriveSyncApp()" id="installAppBtn" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2.5 rounded-xl shadow-xs transition active:scale-95">
+          ⬇ Install App
+        </button>
         <button onclick="syncNow(true)" id="syncBtn" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2.5 rounded-xl transition active:scale-95">
           ↻ Sync
         </button>
@@ -467,6 +471,7 @@
     let currentPassBookingId = "";
     let scanMode = "release";
     let qrScanner = null;
+    let deferredInstallPrompt = null;
 
     function isApiReady() {
       return GOOGLE_SCRIPT_URL && !GOOGLE_SCRIPT_URL.includes("PASTE_YOUR_DRIVESYNC_APPS_SCRIPT");
@@ -1082,6 +1087,29 @@
       renderBookingsList();
       renderSummary();
     }
+
+    // PWA Install Prompt handler
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById("installAppBtn");
+      if (btn) btn.classList.remove("hidden");
+    });
+
+    async function installDriveSyncApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById("installAppBtn");
+      if (btn) btn.classList.add("hidden");
+    }
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById("installAppBtn");
+      if (btn) btn.classList.add("hidden");
+    });
 
     // Init
     renderAddonsGrid();

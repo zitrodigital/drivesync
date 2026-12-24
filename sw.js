@@ -1,4 +1,4 @@
-const CACHE_NAME = "drivesync-pwa-v2.2";
+const CACHE_NAME = "drivesync-pwa-v2.3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -26,7 +26,6 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
 
-  // Skip non-GET and Google Apps Script API calls so live sync stays fresh
   if (req.method !== "GET" || req.url.includes("script.google.com")) {
     return;
   }
