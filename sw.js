@@ -1,4 +1,4 @@
-const CACHE_NAME = "drivesync-pwa-v2.1";
+const CACHE_NAME = "drivesync-pwa-v2.2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -33,19 +33,17 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(req).then((cached) => {
-      return (
-        cached ||
-        fetch(req)
-          .then((res) => {
-            if (!res || res.status !== 200 || res.type !== "basic") {
-              return res;
-            }
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+      if (cached) return cached;
+      return fetch(req)
+        .then((res) => {
+          if (!res || res.status !== 200 || res.type !== "basic") {
             return res;
-          })
-          .catch(() => caches.match("./index.html"))
-      );
+          }
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          return res;
+        })
+        .catch(() => (req.mode === "navigate" ? caches.match("./index.html") : undefined));
     })
   );
 });
