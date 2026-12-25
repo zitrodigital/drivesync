@@ -1,7 +1,7 @@
 {
-  "name": "DriveSync — Car Rental & Mobile POS",
+  "name": "DriveSync — Fleet Booking & Mobile POS",
   "short_name": "DriveSync",
-  "description": "Global car rental booking, QR check-in/out, and mobile POS PWA.",
+  "description": "Fleet booking, QR inspection, and mobile POS PWA with Google Sheets sync.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

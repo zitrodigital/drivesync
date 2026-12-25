@@ -1,4 +1,4 @@
-<!-- DriveSync | VERSION: 3.2 | Last Update: 12-24-2026 -->
+<!-- DriveSync | VERSION: 3.3 | Last Update: 12-25-2026 -->
 
 <!DOCTYPE html>
 <html lang="en">
@@ -71,16 +71,16 @@
         </div>
       </div>
 
-      <!-- Desktop Navigation -->
+      <!-- Desktop Navigation (Renter sees Fleet; Admin tab pins after unlock) -->
       <nav class="hidden md:flex items-center gap-1 bg-slate-200/70 p-1 rounded-2xl">
         <button onclick="switchTab('fleet')" id="dnav-fleet" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Fleet &amp; Book</button>
-        <button onclick="switchTab('pos')" id="dnav-pos" class="px-4 py-2 rounded-xl text-xs font-semibold transition">POS Terminal</button>
-        <button onclick="switchTab('bookings')" id="dnav-bookings" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Bookings</button>
-        <button onclick="switchTab('summary')" id="dnav-summary" class="px-4 py-2 rounded-xl text-xs font-semibold transition">Reports</button>
-        <button onclick="openAdminTabOrPin()" id="dnav-admin" class="hidden px-4 py-2 rounded-xl text-xs font-semibold transition">Admin</button>
+        <button onclick="openAdminTabOrPin()" id="dnav-admin" class="hidden px-4 py-2 rounded-xl text-xs font-semibold transition">Admin Dashboard</button>
       </nav>
 
       <div class="flex items-center gap-2">
+        <button onclick="openModal('lookupModal')" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2.5 rounded-xl transition active:scale-95">
+          My QR Pass
+        </button>
         <button onclick="installDriveSyncApp()" id="installAppBtn" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition active:scale-95">
           Install App
         </button>
@@ -93,8 +93,8 @@
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
 
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+    <!-- KPI Cards (Admin-only to avoid exposing live revenue/ledger to renters) -->
+    <section id="adminKpiSection" class="hidden grid-cols-2 lg:grid-cols-4 gap-4 no-print">
       <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs">
         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Available Fleet</p>
         <p id="statAvailable" class="font-display text-3xl font-extrabold text-emerald-600 mt-1.5">0</p>
@@ -117,7 +117,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 1: FLEET & BOOKING ==================== -->
+    <!-- ==================== TAB 1: FLEET & BOOKING (PUBLIC / RENTER) ==================== -->
     <section id="tab-fleet" class="space-y-5">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
@@ -140,169 +140,13 @@
       <div id="fleetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
     </section>
 
-    <!-- ==================== TAB 2: POS TERMINAL ==================== -->
-    <section id="tab-pos" class="hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-7 space-y-5">
-          <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">POS Checkout</span>
-                <h2 class="font-display text-lg font-extrabold text-slate-950">1. Select Reservation or Walk-In</h2>
-              </div>
-              <button onclick="resetPosCart()" class="text-xs font-semibold text-rose-600 hover:underline">Clear</button>
-            </div>
-            <select id="posBookingSelect" onchange="loadBookingIntoPos(this.value)"
-              class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium focus:border-emerald-500 focus:bg-white focus:outline-none">
-              <option value="">-- Choose an active reservation or walk-in --</option>
-            </select>
-            <div id="posSelectedSummary" class="hidden mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5"></div>
-          </div>
-
-          <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Line Items</span>
-            <h2 class="font-display text-lg font-extrabold text-slate-950 mb-3">2. Add-Ons, Fees &amp; Deposit Actions</h2>
-            <div id="addonsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 bg-slate-950 text-white rounded-3xl p-6 shadow-xl sticky top-24">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Live Register</p>
-              <h3 class="font-display text-xl font-extrabold">Order Summary</h3>
-            </div>
-            <span id="posReceiptBadge" class="font-mono text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">NEW</span>
-          </div>
-
-          <div id="posCartItems" class="py-4 space-y-2.5 border-b border-slate-800 min-h-[110px] text-sm">
-            <p class="text-slate-400 text-xs text-center py-6">Select a booking or add line items to begin.</p>
-          </div>
-
-          <div class="py-4 space-y-2.5 text-xs border-b border-slate-800">
-            <div class="flex justify-between text-slate-300">
-              <span>Subtotal</span>
-              <span id="posSubtotal" class="font-semibold text-white">0</span>
-            </div>
-            <div class="flex justify-between items-center text-slate-300">
-              <span>Security Deposit</span>
-              <input type="number" id="posDepositInput" value="0" min="0" oninput="renderPosTotals()"
-                class="w-28 text-right bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-semibold focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div class="flex justify-between items-center text-slate-300">
-              <span>Less: Paid / Downpayment</span>
-              <input type="number" id="posDownpaymentInput" value="0" min="0" oninput="renderPosTotals()"
-                class="w-28 text-right bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-emerald-400 font-semibold focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div class="flex justify-between text-base font-display font-extrabold pt-2 border-t border-slate-800">
-              <span>Amount Due</span>
-              <span id="posAmountDue" class="text-emerald-400">0</span>
-            </div>
-          </div>
-
-          <form onsubmit="completePosCheckout(event)" class="pt-4 space-y-3">
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="setPaymentMethod('Cash')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Cash</button>
-              <button type="button" onclick="setPaymentMethod('Card/E-Wallet')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">E-Wallet</button>
-              <button type="button" onclick="setPaymentMethod('Bank')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Bank</button>
-            </div>
-
-            <div id="posRefWrap" class="hidden">
-              <input type="text" id="posRefInput" placeholder="Transaction / Reference No."
-                class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none" />
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Tendered</label>
-                <input type="number" id="posTenderedInput" min="0" placeholder="0" oninput="renderPosTotals()"
-                  class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Change</label>
-                <div id="posChangeOutput" class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm font-bold text-amber-400">0</div>
-              </div>
-            </div>
-
-            <button type="submit" id="posCheckoutBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-display font-extrabold py-3.5 rounded-2xl text-sm transition shadow-lg shadow-emerald-500/20">
-              Complete Payment &amp; Issue Receipt
-            </button>
-          </form>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 3: BOOKINGS ==================== -->
-    <section id="tab-bookings" class="hidden space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-600">Operations</span>
-          <h2 class="font-display text-2xl font-extrabold text-slate-950">Reservations &amp; QR Passes</h2>
-          <p class="text-sm text-slate-500">Review schedules, inspection logs, and billing status.</p>
-        </div>
-        <input type="text" id="bookingSearchInput" oninput="renderBookingsList()" placeholder="Search renter, plate, or ID..."
-          class="w-full sm:w-72 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none" />
-      </div>
-      <div id="bookingsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-    </section>
-
-    <!-- ==================== TAB 4: REPORTS ==================== -->
-    <section id="tab-summary" class="hidden space-y-5">
-      <div class="flex items-center justify-between">
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-600">Accounting</span>
-          <h2 class="font-display text-2xl font-extrabold text-slate-950">Daily Settlement &amp; Ledger</h2>
-          <p class="text-sm text-slate-500">Payment channel breakdown and recorded receipts.</p>
-        </div>
-        <button onclick="window.print()" class="no-print bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
-          Print Report
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
-          <p class="text-xs font-semibold text-slate-500 uppercase">Cash</p>
-          <p id="zCash" class="font-display text-2xl font-extrabold text-slate-950 mt-1">0</p>
-        </div>
-        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
-          <p class="text-xs font-semibold text-slate-500 uppercase">E-Wallet</p>
-          <p id="zEwallet" class="font-display text-2xl font-extrabold text-sky-600 mt-1">0</p>
-        </div>
-        <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
-          <p class="text-xs font-semibold text-slate-500 uppercase">Bank Transfer</p>
-          <p id="zBank" class="font-display text-2xl font-extrabold text-emerald-600 mt-1">0</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="font-display font-bold text-slate-950">Transaction History</h3>
-          <span id="txnCountBadge" class="text-xs font-medium text-slate-500">0 records</span>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
-              <tr>
-                <th class="py-3 px-4">Receipt</th>
-                <th class="py-3 px-4">Renter / Vehicle</th>
-                <th class="py-3 px-4">Method</th>
-                <th class="py-3 px-4">Deposit</th>
-                <th class="py-3 px-4 text-right">Paid</th>
-              </tr>
-            </thead>
-            <tbody id="txnTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 5: ADMIN (PIN LOCKED + QR SCANNER + FLEET MANAGER) ==================== -->
+    <!-- ==================== TAB 2: ADMIN DASHBOARD (PIN LOCKED) ==================== -->
     <section id="tab-admin" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-600">Protected Console</span>
-          <h2 class="font-display text-2xl font-extrabold text-slate-950">Admin Operations &amp; Fleet Manager</h2>
-          <p class="text-sm text-slate-500">Configure vehicles, descriptions, and photos here—changes sync straight to Google Sheets.</p>
+          <h2 class="font-display text-2xl font-extrabold text-slate-950">Admin Dashboard</h2>
+          <p class="text-sm text-slate-500">Fleet CMS, POS Terminal, Bookings Ledger, Reports, and QR Inspection.</p>
         </div>
         <button onclick="lockAdminSession()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-4 py-2.5 rounded-xl">
           Lock Admin
@@ -310,21 +154,30 @@
       </div>
 
       <div id="adminLockedCard" class="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-4">
-        <p class="font-display text-lg font-extrabold text-slate-950">Admin Console Locked</p>
-        <p class="text-xs text-slate-500 max-w-sm mx-auto">Enter your Admin PIN to access Fleet Manager, QR scanning, and currency settings.</p>
+        <p class="font-display text-lg font-extrabold text-slate-950">Admin Dashboard Locked</p>
+        <p class="text-xs text-slate-500 max-w-sm mx-auto">Enter your Admin PIN to access POS, Reports, Bookings Ledger, and Fleet CMS.</p>
         <button onclick="openPinModal('admin')" class="bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold px-5 py-3 rounded-2xl">
           Unlock with PIN
         </button>
       </div>
 
       <div id="adminUnlockedContent" class="hidden space-y-6">
-        <!-- Manage Fleet (Add / Edit / Delete + Descriptions + Photos) -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-5">
+        <!-- Admin Sub-Navigation -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-slate-200/80 no-print">
+          <button onclick="switchAdminSection('cms')" id="asub-cms" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-950 text-white shrink-0">Fleet CMS</button>
+          <button onclick="switchAdminSection('pos')" id="asub-pos" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0">POS Terminal</button>
+          <button onclick="switchAdminSection('bookings')" id="asub-bookings" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0">Bookings Ledger</button>
+          <button onclick="switchAdminSection('reports')" id="asub-reports" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0">Reports</button>
+          <button onclick="switchAdminSection('qr')" id="asub-qr" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0">QR &amp; Settings</button>
+        </div>
+
+        <!-- SUB-VIEW 1: FLEET CMS -->
+        <div id="asec-cms" class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
               <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Fleet CMS</span>
               <h3 class="font-display text-lg font-extrabold text-slate-950">Manage Vehicles &amp; Descriptions</h3>
-              <p class="text-xs text-slate-500">Add, edit, or remove units without touching Google Sheets manually.</p>
+              <p class="text-xs text-slate-500">Changes save locally and sync straight to Google Sheets.</p>
             </div>
             <button type="button" onclick="resetVehicleForm()" class="text-xs font-bold text-slate-600 hover:text-slate-950 bg-slate-100 px-3.5 py-2 rounded-xl">
               + New Vehicle
@@ -408,8 +261,160 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <!-- QR Inspection Panel -->
+        <!-- SUB-VIEW 2: POS TERMINAL -->
+        <div id="asec-pos" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7 space-y-5">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">POS Checkout</span>
+                  <h3 class="font-display text-lg font-extrabold text-slate-950">1. Select Reservation or Walk-In</h3>
+                </div>
+                <button onclick="resetPosCart()" class="text-xs font-semibold text-rose-600 hover:underline">Clear</button>
+              </div>
+              <select id="posBookingSelect" onchange="loadBookingIntoPos(this.value)"
+                class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium focus:border-emerald-500 focus:bg-white focus:outline-none">
+                <option value="">-- Choose an active reservation or walk-in --</option>
+              </select>
+              <div id="posSelectedSummary" class="hidden mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5"></div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Line Items</span>
+              <h3 class="font-display text-lg font-extrabold text-slate-950 mb-3">2. Add-Ons, Fees &amp; Deposit Actions</h3>
+              <div id="addonsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-slate-950 text-white rounded-3xl p-6 shadow-xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Live Register</p>
+                <h3 class="font-display text-xl font-extrabold">Order Summary</h3>
+              </div>
+              <span id="posReceiptBadge" class="font-mono text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">NEW</span>
+            </div>
+
+            <div id="posCartItems" class="py-4 space-y-2.5 border-b border-slate-800 min-h-[110px] text-sm">
+              <p class="text-slate-400 text-xs text-center py-6">Select a booking or add line items to begin.</p>
+            </div>
+
+            <div class="py-4 space-y-2.5 text-xs border-b border-slate-800">
+              <div class="flex justify-between text-slate-300">
+                <span>Subtotal</span>
+                <span id="posSubtotal" class="font-semibold text-white">0</span>
+              </div>
+              <div class="flex justify-between items-center text-slate-300">
+                <span>Security Deposit</span>
+                <input type="number" id="posDepositInput" value="0" min="0" oninput="renderPosTotals()"
+                  class="w-28 text-right bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-semibold focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div class="flex justify-between items-center text-slate-300">
+                <span>Less: Paid / Downpayment</span>
+                <input type="number" id="posDownpaymentInput" value="0" min="0" oninput="renderPosTotals()"
+                  class="w-28 text-right bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-emerald-400 font-semibold focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div class="flex justify-between text-base font-display font-extrabold pt-2 border-t border-slate-800">
+                <span>Amount Due</span>
+                <span id="posAmountDue" class="text-emerald-400">0</span>
+              </div>
+            </div>
+
+            <form onsubmit="completePosCheckout(event)" class="pt-4 space-y-3">
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="setPaymentMethod('Cash')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Cash</button>
+                <button type="button" onclick="setPaymentMethod('Card/E-Wallet')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">E-Wallet</button>
+                <button type="button" onclick="setPaymentMethod('Bank')" class="pay-method-btn py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Bank</button>
+              </div>
+
+              <div id="posRefWrap" class="hidden">
+                <input type="text" id="posRefInput" placeholder="Transaction / Reference No."
+                  class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Tendered</label>
+                  <input type="number" id="posTenderedInput" min="0" placeholder="0" oninput="renderPosTotals()"
+                    class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Change</label>
+                  <div id="posChangeOutput" class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm font-bold text-amber-400">0</div>
+                </div>
+              </div>
+
+              <button type="submit" id="posCheckoutBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-display font-extrabold py-3.5 rounded-2xl text-sm transition shadow-lg shadow-emerald-500/20">
+                Complete Payment &amp; Issue Receipt
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 3: BOOKINGS LEDGER (ADMIN ONLY) -->
+        <div id="asec-bookings" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-600">Operations Ledger</span>
+              <h3 class="font-display text-lg font-extrabold text-slate-950">All Reservations &amp; QR Passes</h3>
+            </div>
+            <input type="text" id="bookingSearchInput" oninput="renderBookingsList()" placeholder="Search renter, plate, or ID..."
+              class="w-full sm:w-72 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div id="bookingsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- SUB-VIEW 4: REPORTS -->
+        <div id="asec-reports" class="hidden space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-600">Accounting</span>
+              <h3 class="font-display text-lg font-extrabold text-slate-950">Daily Settlement &amp; Ledger</h3>
+            </div>
+            <button onclick="window.print()" class="no-print bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+              Print Report
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Cash</p>
+              <p id="zCash" class="font-display text-2xl font-extrabold text-slate-950 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+              <p class="text-xs font-semibold text-slate-500 uppercase">E-Wallet</p>
+              <p id="zEwallet" class="font-display text-2xl font-extrabold text-sky-600 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Bank Transfer</p>
+              <p id="zBank" class="font-display text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h4 class="font-display font-bold text-slate-950">Transaction History</h4>
+              <span id="txnCountBadge" class="text-xs font-medium text-slate-500">0 records</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Receipt</th>
+                    <th class="py-3 px-4">Renter / Vehicle</th>
+                    <th class="py-3 px-4">Method</th>
+                    <th class="py-3 px-4">Deposit</th>
+                    <th class="py-3 px-4 text-right">Paid</th>
+                  </tr>
+                </thead>
+                <tbody id="txnTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 5: QR SCANNER & SETTINGS -->
+        <div id="asec-qr" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <div class="flex items-center justify-between">
               <div>
@@ -447,7 +452,6 @@
             </div>
           </div>
 
-          <!-- Store Preferences -->
           <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Configuration</span>
             <h3 class="font-display text-lg font-extrabold text-slate-950">Global Settings</h3>
@@ -455,10 +459,10 @@
               <div>
                 <label class="block font-semibold text-slate-600 mb-1">Display Currency</label>
                 <select id="cfgCurrency" onchange="updateCurrencySetting(this.value)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 bg-white font-semibold">
+                  <option value="PHP">₱ PHP</option>
                   <option value="USD">$ USD</option>
                   <option value="EUR">€ EUR</option>
                   <option value="GBP">£ GBP</option>
-                  <option value="PHP">₱ PHP</option>
                   <option value="AED">AED</option>
                 </select>
               </div>
@@ -480,14 +484,30 @@
     </section>
   </main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 glass border-t border-slate-200/90 z-40 px-1.5 py-2 flex justify-around no-print">
-    <button onclick="switchTab('fleet')" id="mnav-fleet" class="flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold">Fleet</button>
-    <button onclick="switchTab('pos')" id="mnav-pos" class="flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold">POS</button>
-    <button onclick="switchTab('bookings')" id="mnav-bookings" class="flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold">Bookings</button>
-    <button onclick="switchTab('summary')" id="mnav-summary" class="flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold">Reports</button>
-    <button onclick="openAdminTabOrPin()" id="mnav-admin" class="hidden flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold">Admin</button>
+  <!-- Mobile Bottom Navigation (Renter sees Fleet + My Pass; Admin pins after unlock) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 glass border-t border-slate-200/90 z-40 px-2 py-2 flex justify-around no-print">
+    <button onclick="switchTab('fleet')" id="mnav-fleet" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-2xl text-[10px] font-bold">Fleet</button>
+    <button onclick="openModal('lookupModal')" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-2xl text-[10px] font-semibold text-slate-600">My Pass</button>
+    <button onclick="openAdminTabOrPin()" id="mnav-admin" class="hidden flex-col items-center gap-0.5 px-4 py-1.5 rounded-2xl text-[10px] font-bold">Admin</button>
   </nav>
+
+  <!-- ==================== MODAL: RENTER QR PASS LOOKUP ==================== -->
+  <div id="lookupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Renter Pass</span>
+          <h3 class="font-display text-lg font-extrabold text-slate-950">Find My QR Pass</h3>
+        </div>
+        <button onclick="closeModal('lookupModal')" class="text-slate-400 hover:text-slate-800 font-bold px-2">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">Enter your Booking ID (e.g., CR-2026-1001) to view your pickup QR pass.</p>
+      <input type="text" id="lookupBookingId" placeholder="CR-2026-XXXX" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm font-mono uppercase focus:border-emerald-500 focus:outline-none" />
+      <button onclick="lookupRenterPass()" class="w-full bg-slate-950 hover:bg-emerald-600 text-white font-display font-bold py-3 rounded-2xl text-sm transition">
+        Show QR Pass
+      </button>
+    </div>
+  </div>
 
   <!-- ==================== MODAL: 5X TAP SETTINGS MENU ==================== -->
   <div id="settingsMenuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
@@ -501,8 +521,8 @@
       </div>
       <div class="space-y-2.5">
         <button onclick="closeModal('settingsMenuModal'); openPinModal('admin');" class="w-full text-left p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 transition">
-          <p class="font-display font-bold text-slate-950 text-sm">1. Admin Settings</p>
-          <p class="text-xs text-slate-500">PIN-protected · Fleet CMS, QR scanner &amp; Admin tab</p>
+          <p class="font-display font-bold text-slate-950 text-sm">1. Admin Dashboard</p>
+          <p class="text-xs text-slate-500">PIN-protected · CMS, POS, Bookings, Reports &amp; QR</p>
         </button>
         <button onclick="closeModal('settingsMenuModal'); openPinModal('zitro');" class="w-full text-left p-4 rounded-2xl bg-slate-950 hover:bg-slate-900 text-white transition">
           <p class="font-display font-bold text-emerald-400 text-sm">2. Zitro Digital System</p>
@@ -544,7 +564,7 @@
       <div class="grid grid-cols-2 gap-3 text-xs">
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-emerald-400">Build Channel</p>
-          <p class="text-slate-300 mt-1">DriveSync v3.2 Global</p>
+          <p class="text-slate-300 mt-1">DriveSync v3.3 Global</p>
         </div>
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-sky-400">Queued Sync Items</p>
@@ -640,9 +660,9 @@
         <div id="passQrBox"></div>
         <span id="passBookingId" class="font-mono text-sm font-bold text-slate-950 mt-2"></span>
       </div>
-      <div class="mt-5 grid grid-cols-2 gap-2">
-        <button onclick="closeModal('qrPassModal'); openPosForCurrentPass();" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-3 rounded-xl">Open in POS</button>
-        <button onclick="closeModal('qrPassModal')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-3 rounded-xl">Done</button>
+      <div class="mt-5 flex gap-2">
+        <button id="passPosBtn" onclick="closeModal('qrPassModal'); openPosForCurrentPass();" class="hidden flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-3 rounded-xl">Open in POS</button>
+        <button onclick="closeModal('qrPassModal')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-3 rounded-xl">Done</button>
       </div>
     </div>
   </div>
@@ -663,7 +683,6 @@
     const DRIVER_FEE_PER_DAY = 45;
     const DEFAULT_DEPOSIT = 150;
 
-    // Seed fallback only if no sheet/admin vehicles exist yet
     const DEFAULT_VEHICLES = [
       { id: "VH-01", name: "Toyota Vios 1.3 XLE", desc: "Tipid sa gas, malamig AC, ideal for city trips.", type: "Sedan", plate: "ABC-1234", trans: "AT", seats: 5, rate: 1800, odo: 17000, status: "Available", images: ["./images/vios-1.jpg"] },
       { id: "VH-02", name: "Mitsubishi Xpander GLS", desc: "Spacious 7-seater MPV for family outings.", type: "MPV", plate: "XYZ-5678", trans: "AT", seats: 7, rate: 2800, odo: 28400, status: "Reserved", images: ["./images/xpander-1.jpg"] },
@@ -682,17 +701,27 @@
       { id: "ADD-06", name: "Deposit Refund", price: -150 }
     ];
 
-    let settings = JSON.parse(localStorage.getItem("ds_settings") || "null") || {
-      currency: "PHP",
-      adminPin: "1234",
-      adminTabVisible: false
-    };
-    let vehicles = JSON.parse(localStorage.getItem("ds_vehicles") || "null") || DEFAULT_VEHICLES.map(v => ({ ...v, images: [...v.images] }));
-    let bookings = JSON.parse(localStorage.getItem("ds_bookings") || "null") || [];
-    let transactions = JSON.parse(localStorage.getItem("ds_txns") || "[]");
-    let offlineQueue = JSON.parse(localStorage.getItem("ds_offline_queue") || "[]");
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    let settings = safeStorageGet("ds_settings", { currency: "PHP", adminPin: "1234", adminTabVisible: false });
+    let vehicles = safeStorageGet("ds_vehicles", DEFAULT_VEHICLES.map(v => ({ ...v, images: [...v.images] })));
+    let bookings = safeStorageGet("ds_bookings", []);
+    let transactions = safeStorageGet("ds_txns", []);
+    let offlineQueue = safeStorageGet("ds_offline_queue", []);
 
     let fleetFilter = "ALL";
+    let adminSection = "cms";
     let posCart = [];
     let posSelectedBookingId = "";
     let posPaymentMethod = "Cash";
@@ -768,17 +797,19 @@
     function addDaysIso(n) { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().split("T")[0]; }
 
     function saveState() {
-      localStorage.setItem("ds_settings", JSON.stringify(settings));
-      localStorage.setItem("ds_vehicles", JSON.stringify(vehicles));
-      localStorage.setItem("ds_bookings", JSON.stringify(bookings));
-      localStorage.setItem("ds_txns", JSON.stringify(transactions));
-      localStorage.setItem("ds_offline_queue", JSON.stringify(offlineQueue));
+      safeStorageSet("ds_settings", settings);
+      safeStorageSet("ds_vehicles", vehicles);
+      safeStorageSet("ds_bookings", bookings);
+      safeStorageSet("ds_txns", transactions);
+      safeStorageSet("ds_offline_queue", offlineQueue);
     }
 
     function applyAdminVisibility() {
       const show = Boolean(settings.adminTabVisible);
       document.getElementById("dnav-admin").classList.toggle("hidden", !show);
       document.getElementById("mnav-admin").classList.toggle("hidden", !show);
+      document.getElementById("adminKpiSection").classList.toggle("hidden", !adminUnlocked);
+      document.getElementById("adminKpiSection").classList.toggle("grid", adminUnlocked);
       document.getElementById("cfgCurrency").value = settings.currency;
     }
 
@@ -797,7 +828,7 @@
       document.getElementById("authSecretInput").value = "";
       if (target === "admin") {
         document.getElementById("authTitle").textContent = "Admin PIN Required";
-        document.getElementById("authDesc").textContent = "Enter the Admin PIN to unlock and pin the Admin tab.";
+        document.getElementById("authDesc").textContent = "Enter the Admin PIN to unlock Admin Dashboard.";
       } else {
         document.getElementById("authTitle").textContent = "Zitro Digital System";
         document.getElementById("authDesc").textContent = "Enter the restricted owner key verified by your Apps Script backend.";
@@ -820,8 +851,9 @@
             applyAdminVisibility();
             closeModal("authModal");
             switchTab("admin");
+            switchAdminSection(adminSection);
             resetAdminIdleTimer();
-            showToast("Admin console unlocked.");
+            showToast("Admin dashboard unlocked.");
           } else {
             showToast("Invalid Admin PIN.");
           }
@@ -861,15 +893,15 @@
       adminUnlocked = false;
       clearTimeout(adminLockTimer);
       stopAdminCamera();
+      applyAdminVisibility();
       renderAdminLockState();
       switchTab("fleet");
-      showToast("Admin console locked.");
+      showToast("Admin dashboard locked.");
     }
 
     function hideAdminTabFromNav() {
       settings.adminTabVisible = false;
       saveState();
-      applyAdminVisibility();
       lockAdminSession();
     }
 
@@ -883,7 +915,29 @@
     function renderAdminLockState() {
       document.getElementById("adminLockedCard").classList.toggle("hidden", adminUnlocked);
       document.getElementById("adminUnlockedContent").classList.toggle("hidden", !adminUnlocked);
-      if (adminUnlocked) renderAdminFleetTable();
+      if (adminUnlocked) {
+        renderAdminFleetTable();
+        refreshPosBookingSelect();
+        renderBookingsList();
+        renderSummary();
+      }
+    }
+
+    function switchAdminSection(sec) {
+      adminSection = sec;
+      ["cms", "pos", "bookings", "reports", "qr"].forEach(s => {
+        document.getElementById(`asec-${s}`).classList.toggle("hidden", s !== sec);
+        const btn = document.getElementById(`asub-${s}`);
+        if (btn) {
+          btn.className = s === sec
+            ? "px-4 py-2 rounded-xl text-xs font-bold bg-slate-950 text-white shrink-0"
+            : "px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0";
+        }
+      });
+      if (sec === "pos") refreshPosBookingSelect();
+      if (sec === "bookings") renderBookingsList();
+      if (sec === "reports") renderSummary();
+      if (sec === "cms") renderAdminFleetTable();
     }
 
     function resetVehicleForm() {
@@ -929,10 +983,7 @@
       btn.disabled = true; btn.textContent = "Saving...";
 
       const id = document.getElementById("vfId").value.trim().toUpperCase();
-      const imgs = document.getElementById("vfImages").value
-        .split(",")
-        .map(s => s.trim())
-        .filter(Boolean);
+      const imgs = document.getElementById("vfImages").value.split(",").map(s => s.trim()).filter(Boolean);
 
       const vehicle = {
         id,
@@ -964,17 +1015,17 @@
           const data = await res.json();
           if (data && data.status === "success" && Array.isArray(data.vehicles)) {
             vehicles = mergeDefaultMetadata(data.vehicles);
-            saveState(); renderAll(); renderAdminFleetTable(); resetVehicleForm();
+            saveState(); renderAll(); resetVehicleForm();
             showToast(`Saved ${id} to Google Sheets.`);
             return;
           }
         }
         offlineQueue.push(payload);
-        saveState(); renderAll(); renderAdminFleetTable(); resetVehicleForm();
+        saveState(); renderAll(); resetVehicleForm();
         showToast(`Saved ${id} locally (queued for sync).`);
       } catch (err) {
         offlineQueue.push(payload);
-        saveState(); renderAll(); renderAdminFleetTable();
+        saveState(); renderAll();
         showToast(`Queued ${id} for sync.`);
       } finally {
         btn.disabled = false; btn.textContent = "Save & Sync to Sheet";
@@ -996,17 +1047,17 @@
           const data = await res.json();
           if (data && data.status === "success" && Array.isArray(data.vehicles)) {
             vehicles = mergeDefaultMetadata(data.vehicles);
-            saveState(); renderAll(); renderAdminFleetTable();
+            saveState(); renderAll();
             showToast(`Deleted ${vehicleId}.`);
             return;
           }
         }
         offlineQueue.push(payload);
-        saveState(); renderAll(); renderAdminFleetTable();
+        saveState(); renderAll();
         showToast(`Deleted locally (queued for sync).`);
       } catch (err) {
         offlineQueue.push(payload);
-        saveState(); renderAll(); renderAdminFleetTable();
+        saveState(); renderAll();
       }
     }
 
@@ -1055,7 +1106,7 @@
     }
 
     function switchTab(tab) {
-      ["fleet", "pos", "bookings", "summary", "admin"].forEach(t => {
+      ["fleet", "admin"].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
         const dbtn = document.getElementById(`dnav-${t}`);
         const mbtn = document.getElementById(`mnav-${t}`);
@@ -1063,13 +1114,14 @@
           ? "px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-950 shadow-xs transition"
           : "px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-950 transition";
         if (mbtn) mbtn.className = t === tab
-          ? "flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-bold bg-emerald-50 text-emerald-700"
-          : "flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl text-[10px] font-semibold text-slate-500";
+          ? "flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-2xl text-[10px] font-bold bg-emerald-50 text-emerald-700"
+          : "flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-2xl text-[10px] font-semibold text-slate-500";
       });
-      if (tab === "pos") refreshPosBookingSelect();
-      if (tab === "bookings") renderBookingsList();
-      if (tab === "summary") renderSummary();
-      if (tab === "admin") { renderAdminLockState(); resetAdminIdleTimer(); }
+      if (tab === "admin") {
+        renderAdminLockState();
+        switchAdminSection(adminSection);
+        resetAdminIdleTimer();
+      }
     }
 
     function renderStats() {
@@ -1248,11 +1300,20 @@
       }
     }
 
+    function lookupRenterPass() {
+      const id = document.getElementById("lookupBookingId").value.trim().toUpperCase();
+      const b = bookings.find(x => String(x.id || "").toUpperCase() === id);
+      if (!b) { showToast("Booking ID not found on this device. Try Sync first."); return; }
+      closeModal("lookupModal");
+      showQrPass(b);
+    }
+
     function showQrPass(booking) {
       if (!booking) return;
       currentPassBookingId = booking.id;
       document.getElementById("passBookingId").textContent = booking.id;
       document.getElementById("passSubtext").textContent = `${booking.renter} · ${booking.vehicleName} (${formatDateNormal(booking.startDate)} - ${formatDateNormal(booking.endDate)})`;
+      document.getElementById("passPosBtn").classList.toggle("hidden", !adminUnlocked);
       const box = document.getElementById("passQrBox");
       box.innerHTML = "";
       new QRCode(box, { text: booking.id, width: 150, height: 150, colorDark: "#0b1120", colorLight: "#ffffff" });
@@ -1260,7 +1321,9 @@
     }
 
     function openPosForCurrentPass() {
-      switchTab("pos");
+      if (!adminUnlocked) return;
+      switchTab("admin");
+      switchAdminSection("pos");
       document.getElementById("posBookingSelect").value = currentPassBookingId;
       loadBookingIntoPos(currentPassBookingId);
     }
@@ -1390,7 +1453,7 @@
           if (b) { b.paidAmount = Number(b.paidAmount || 0) + due; b.deposit = deposit; }
           offlineQueue.push({ ...payload, transaction: txn });
         }
-        saveState(); renderStats(); resetPosCart(); switchTab("summary");
+        saveState(); renderStats(); resetPosCart(); switchAdminSection("reports");
         showToast(`Receipt ${receiptId} recorded.`);
       } finally {
         btn.disabled = false; btn.textContent = "Complete Payment & Issue Receipt";
@@ -1398,9 +1461,11 @@
     }
 
     function renderBookingsList() {
+      const box = document.getElementById("bookingsListContainer");
+      if (!box) return;
+      if (!adminUnlocked) { box.innerHTML = ""; return; }
       const q = (document.getElementById("bookingSearchInput").value || "").toLowerCase();
       const filtered = bookings.filter(b => !q || [b.id, b.renter, b.plate].some(x => String(x || "").toLowerCase().includes(q)));
-      const box = document.getElementById("bookingsListContainer");
       if (!filtered.length) {
         box.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-12 bg-white rounded-3xl border border-slate-200">No reservations found.</div>`;
         return;
@@ -1410,8 +1475,8 @@
           <div class="flex items-start justify-between">
             <div>
               <span class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">${escapeHtml(b.id)}</span>
-              <h3 class="font-display font-bold text-slate-950 text-base mt-2">${escapeHtml(b.renter)}</h3>
-              <p class="text-xs text-slate-500">${escapeHtml(b.vehicleName)} · ${escapeHtml(b.plate)}</p>
+              <h4 class="font-display font-bold text-slate-950 text-base mt-2">${escapeHtml(b.renter)}</h4>
+              <p class="text-xs text-slate-500">${escapeHtml(b.vehicleName)} · ${escapeHtml(b.plate)} · ${escapeHtml(b.phone)}</p>
             </div>
             <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${b.status === "Rented" ? "bg-sky-50 text-sky-700" : b.status === "Completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}">${escapeHtml(b.status)}</span>
           </div>
@@ -1522,9 +1587,7 @@
         const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=bootstrap`);
         const data = await res.json();
         if (data.status === "success") {
-          if (Array.isArray(data.vehicles) && data.vehicles.length) {
-            vehicles = mergeDefaultMetadata(data.vehicles);
-          }
+          if (Array.isArray(data.vehicles) && data.vehicles.length) vehicles = mergeDefaultMetadata(data.vehicles);
           if (Array.isArray(data.bookings)) bookings = data.bookings;
           if (Array.isArray(data.transactions)) transactions = data.transactions;
           saveState(); renderAll();
@@ -1582,7 +1645,15 @@
     function openModal(id) { const m = document.getElementById(id); m.classList.remove("hidden"); m.classList.add("flex"); }
     function closeModal(id) { const m = document.getElementById(id); m.classList.add("hidden"); m.classList.remove("flex"); }
 
-    function renderAll() { renderFleet(); renderStats(); renderBookingsList(); renderSummary(); if (adminUnlocked) renderAdminFleetTable(); }
+    function renderAll() {
+      renderFleet();
+      if (adminUnlocked) {
+        renderStats();
+        renderBookingsList();
+        renderSummary();
+        renderAdminFleetTable();
+      }
+    }
 
     // Event delegation
     document.getElementById("fleetGrid").addEventListener("click", (e) => {
@@ -1594,19 +1665,21 @@
     });
 
     document.getElementById("bookingsListContainer").addEventListener("click", (e) => {
+      if (!adminUnlocked) return;
       const el = e.target.closest("[data-action]");
       if (!el) return;
       const id = el.getAttribute("data-id");
       const b = bookings.find(x => x.id === id);
       if (el.getAttribute("data-action") === "qr" && b) showQrPass(b);
       if (el.getAttribute("data-action") === "pos") {
-        switchTab("pos");
+        switchAdminSection("pos");
         document.getElementById("posBookingSelect").value = id;
         loadBookingIntoPos(id);
       }
     });
 
     document.getElementById("adminFleetTableBody").addEventListener("click", (e) => {
+      if (!adminUnlocked) return;
       const btn = e.target.closest("[data-vaction]");
       if (!btn) return;
       const id = btn.getAttribute("data-id");
