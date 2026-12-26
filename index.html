@@ -1,4 +1,4 @@
-<!-- DriveSync | VERSION: 3.4 | Last Update: 12-26-2026 -->
+<!-- DriveSync | VERSION: 3.5 | Last Update: 12-26-2026 -->
 
 <!DOCTYPE html>
 <html lang="en">
@@ -23,7 +23,7 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', 'sans-serif'],
-            display: ['Plus Jakarta+Sans', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
           },
           colors: {
             ink: '#0b1120',
@@ -67,7 +67,7 @@
           <div class="font-display font-extrabold text-lg leading-none tracking-tight text-slate-950">
             Drive<span class="text-emerald-600">Sync</span>
           </div>
-          <p id="syncStatusLabel" class="text-[11px] font-medium text-slate-500 mt-0.5">Ready</p>
+          <p id="syncStatusLabel" class="text-[11px] font-medium text-slate-500 mt-0.5">🕒 Last synced: Never</p>
         </div>
       </div>
 
@@ -585,7 +585,7 @@
       <div class="grid grid-cols-2 gap-3 text-xs">
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-emerald-400">Build Channel</p>
-          <p class="text-slate-300 mt-1">DriveSync v3.4 Global</p>
+          <p class="text-slate-300 mt-1">DriveSync v3.5 Global</p>
         </div>
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-sky-400">Queued Sync Items</p>
@@ -735,7 +735,7 @@
       try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
     }
 
-    let settings = safeStorageGet("ds_settings", { currency: "PHP", adminPin: "1234", adminTabVisible: false });
+    let settings = safeStorageGet("ds_settings", { currency: "PHP", adminPin: "1234", adminTabVisible: false, lastSyncedAt: "" });
     let vehicles = safeStorageGet("ds_vehicles", DEFAULT_VEHICLES.map(v => ({ ...v, images: [...v.images] })));
     let bookings = safeStorageGet("ds_bookings", []);
     let transactions = safeStorageGet("ds_txns", []);
@@ -766,6 +766,24 @@
       box.classList.remove("hidden");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => box.classList.add("hidden"), 3200);
+    }
+
+    function formatLastSyncedText(isoStr) {
+      if (!isoStr) return "🕒 Last synced: Never";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return "🕒 Last synced: Never";
+      const now = new Date();
+      const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const isYesterday = d.getFullYear() === yesterday.getFullYear() && d.getMonth() === yesterday.getMonth() && d.getDate() === yesterday.getDate();
+      const timeStr = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      const dateLabel = sameDay
+        ? "Today"
+        : isYesterday
+          ? "Yesterday"
+          : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      return `🕒 Last synced: ${dateLabel}, ${timeStr}`;
     }
 
     function setSyncStatus(label) {
@@ -1038,6 +1056,8 @@
           const data = await res.json();
           if (data && data.status === "success" && Array.isArray(data.vehicles)) {
             vehicles = mergeDefaultMetadata(data.vehicles);
+            settings.lastSyncedAt = new Date().toISOString();
+            setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
             saveState(); renderAll(); resetVehicleForm();
             showToast(`Saved ${id} to Google Sheets.`);
             return;
@@ -1070,6 +1090,8 @@
           const data = await res.json();
           if (data && data.status === "success" && Array.isArray(data.vehicles)) {
             vehicles = mergeDefaultMetadata(data.vehicles);
+            settings.lastSyncedAt = new Date().toISOString();
+            setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
             saveState(); renderAll();
             showToast(`Deleted ${vehicleId}.`);
             return;
@@ -1341,6 +1363,8 @@
             if (data.booking) booking = data.booking;
             if (Array.isArray(data.vehicles)) vehicles = mergeDefaultMetadata(data.vehicles);
             bookings.unshift(booking);
+            settings.lastSyncedAt = new Date().toISOString();
+            setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
           } else {
             bookings.unshift(booking); v.status = "Reserved";
             offlineQueue.push({ ...payload, booking });
@@ -1498,6 +1522,8 @@
           if (data.status === "success") {
             if (Array.isArray(data.bookings)) bookings = data.bookings;
             transactions.unshift(data.transaction || txn);
+            settings.lastSyncedAt = new Date().toISOString();
+            setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
           } else {
             transactions.unshift(txn);
             if (b) { b.paidAmount = Number(b.paidAmount || 0) + due; b.deposit = deposit; }
@@ -1627,6 +1653,8 @@
               const i = bookings.findIndex(x => x.id.toUpperCase() === data.booking.id.toUpperCase());
               if (i >= 0) bookings[i] = data.booking; else bookings.unshift(data.booking);
             }
+            settings.lastSyncedAt = new Date().toISOString();
+            setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
             saveState(); renderAll(); showToast(`Inspection logged for ${id}.`); return;
           }
         }
@@ -1651,20 +1679,26 @@
     }
 
     async function bootstrapFromBackend(showToastFlag = false) {
-      if (!GOOGLE_SCRIPT_URL || !navigator.onLine) { setSyncStatus("Offline cache"); return; }
+      if (!GOOGLE_SCRIPT_URL || !navigator.onLine) {
+        setSyncStatus(settings.lastSyncedAt ? formatLastSyncedText(settings.lastSyncedAt) : "🕒 Last synced: Offline cache");
+        return;
+      }
       try {
-        setSyncStatus("Syncing...");
+        setSyncStatus("🕒 Syncing...");
         const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=bootstrap`);
         const data = await res.json();
         if (data.status === "success") {
           if (Array.isArray(data.vehicles) && data.vehicles.length) vehicles = mergeDefaultMetadata(data.vehicles);
           if (Array.isArray(data.bookings)) bookings = data.bookings;
           if (Array.isArray(data.transactions)) transactions = data.transactions;
+          settings.lastSyncedAt = new Date().toISOString();
           saveState(); renderAll();
-          setSyncStatus("Live · " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
+          setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
           if (showToastFlag) showToast("Synced with Google Sheets.");
         }
-      } catch (e) { setSyncStatus("Cached"); }
+      } catch (e) {
+        setSyncStatus(settings.lastSyncedAt ? formatLastSyncedText(settings.lastSyncedAt) : "🕒 Last synced: Cached");
+      }
     }
 
     async function syncNow(showToastFlag = false) {
@@ -1760,6 +1794,7 @@
     });
 
     // Init
+    setSyncStatus(formatLastSyncedText(settings.lastSyncedAt));
     applyAdminVisibility();
     resetVehicleForm();
     renderAddonsGrid();
