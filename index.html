@@ -1,13 +1,13 @@
-<!-- DriveSync | VERSION: 3.6 | Last Update: 12-26-2026 -->
+<!-- DriveSync | VERSION: 3.7 | Last Update: 12-26-2026 -->
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1120'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-size='34' font-weight='800' fill='%2334d399'%3ED%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffffff'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-size='34' font-weight='800' fill='%23059669'%3ED%3C/text%3E%3C/svg%3E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DriveSync — Fleet Booking & Mobile POS</title>
@@ -59,8 +59,8 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <!-- 5x Tap Signature Logo -->
       <div class="flex items-center gap-3 cursor-pointer select-none" onclick="handleLogoTap()">
-        <div class="relative w-11 h-11 rounded-2xl bg-slate-950 text-emerald-400 flex items-center justify-center font-display font-extrabold text-lg shadow-sm overflow-hidden border border-slate-800">
-          <img id="brandLogoImg" src="./images/logo.png" alt="Brand Logo" class="w-full h-full object-cover hidden" onload="this.classList.remove('hidden'); document.getElementById('brandLogoFallback').classList.add('hidden');" onerror="this.classList.add('hidden'); document.getElementById('brandLogoFallback').classList.remove('hidden');" />
+        <div class="relative w-11 h-11 rounded-2xl bg-white text-emerald-600 flex items-center justify-center font-display font-extrabold text-lg shadow-xs overflow-hidden border border-slate-200">
+          <img id="brandLogoImg" src="./images/logo.png" alt="Brand Logo" class="w-full h-full object-contain p-1 hidden" onload="this.classList.remove('hidden'); document.getElementById('brandLogoFallback').classList.add('hidden');" onerror="this.classList.add('hidden'); document.getElementById('brandLogoFallback').classList.remove('hidden');" />
           <span id="brandLogoFallback">D</span>
         </div>
         <div>
@@ -585,7 +585,7 @@
       <div class="grid grid-cols-2 gap-3 text-xs">
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-emerald-400">Build Channel</p>
-          <p class="text-slate-300 mt-1">DriveSync v3.6 Global</p>
+          <p class="text-slate-300 mt-1">DriveSync v3.7 Global</p>
         </div>
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-sky-400">Queued Sync Items</p>
