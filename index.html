@@ -1,4 +1,4 @@
-<!-- DriveSync | VERSION: 3.5 | Last Update: 12-26-2026 -->
+<!-- DriveSync | VERSION: 3.6 | Last Update: 12-26-2026 -->
 
 <!DOCTYPE html>
 <html lang="en">
@@ -585,7 +585,7 @@
       <div class="grid grid-cols-2 gap-3 text-xs">
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-emerald-400">Build Channel</p>
-          <p class="text-slate-300 mt-1">DriveSync v3.5 Global</p>
+          <p class="text-slate-300 mt-1">DriveSync v3.6 Global</p>
         </div>
         <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
           <p class="font-bold text-sky-400">Queued Sync Items</p>
@@ -721,6 +721,12 @@
       { id: "ADD-05", name: "Late Fee", price: 45 },
       { id: "ADD-06", name: "Deposit Refund", price: -150 }
     ];
+
+    const STATUS_SORT_ORDER = {
+      Available: 0,
+      Reserved: 1,
+      Rented: 2
+    };
 
     function safeStorageGet(key, fallback) {
       try {
@@ -1220,12 +1226,20 @@
 
     function renderFleet() {
       const q = (document.getElementById("fleetSearchInput")?.value || "").trim().toLowerCase();
-      const list = vehicles.filter(v => {
-        const okStatus = fleetFilter === "ALL" || v.status === fleetFilter;
-        const okType = fleetFilter !== "Available" || vehicleTypeFilter === "ALL" || String(v.type || "").trim() === vehicleTypeFilter;
-        const okQ = !q || [v.name, v.desc, v.plate, v.type].some(x => String(x || "").toLowerCase().includes(q));
-        return okStatus && okType && okQ;
-      });
+      const list = vehicles
+        .filter(v => {
+          const okStatus = fleetFilter === "ALL" || v.status === fleetFilter;
+          const okType = fleetFilter !== "Available" || vehicleTypeFilter === "ALL" || String(v.type || "").trim() === vehicleTypeFilter;
+          const okQ = !q || [v.name, v.desc, v.plate, v.type].some(x => String(x || "").toLowerCase().includes(q));
+          return okStatus && okType && okQ;
+        })
+        .sort((a, b) => {
+          const rankA = STATUS_SORT_ORDER[a.status] ?? 99;
+          const rankB = STATUS_SORT_ORDER[b.status] ?? 99;
+          if (rankA !== rankB) return rankA - rankB;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+
       const grid = document.getElementById("fleetGrid");
       if (!list.length) {
         grid.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-12 bg-white rounded-3xl border border-slate-200">No matching vehicles.</div>`;
